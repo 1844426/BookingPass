@@ -31,6 +31,15 @@
       min-height: 100vh;
     }
 
+    /* Highlight style for words as they are spoken */
+    .tts-highlight {
+      background: #fde047;
+      color: #00205b;
+      border-radius: 4px;
+      padding: 0 3px;
+      box-shadow: 0 0 0 2px #facc15;
+    }
+
     /* Talk button in top-right corner on EVERY page */
     .talk-btn {
       position: fixed;
@@ -721,7 +730,6 @@
           }
         }
         if (globalList.length > 1000) {
-          // Deduplicate by IATA code
           const seen = new Set();
           AIRPORTS = globalList.filter(a => {
             if (seen.has(a.code)) return false;
@@ -746,21 +754,168 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // --- Talk Button (Read page aloud) ---
+    // --- Talk Button with Live Word Highlighting (with automatic fallback) ---
+    let activeHighlightSpan = null;
+    let activeHighlightRestore = null;
+    let fallbackTimer = null;
+
+    function clearWordHighlight() {
+      if (fallbackTimer) {
+        clearInterval(fallbackTimer);
+        fallbackTimer = null;
+      }
+      if (activeHighlightSpan && activeHighlightRestore) {
+        const { node, textNode } = activeHighlightRestore;
+        if (node && node.parentNode) {
+          node.parentNode.replaceChild(textNode, node);
+        }
+      }
+      activeHighlightSpan = null;
+      activeHighlightRestore = null;
+    }
+
+    function collectSpeakableNodes(root) {
+      const nodes = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          const parent = n.parentElement;
+          if (!parent) return NodeFilter.FILTER_REJECT;
+          const tag = parent.tagName.toLowerCase();
+          if (tag === 'script' || tag === 'style' || tag === 'option' || tag === 'datalist') {
+            return NodeFilter.FILTER_REJECT;
+          }
+          if (parent.offsetParent === null && tag !== 'text') {
+            return NodeFilter.FILTER_REJECT;
+          }
+          if (!n.nodeValue || !n.nodeValue.trim()) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      let current;
+      while ((current = walker.nextNode())) {
+        nodes.push(current);
+      }
+      return nodes;
+    }
+
+    function highlightRangeInNode(originalNode, start, end) {
+      if (!originalNode || !originalNode.parentNode) return;
+      const text = originalNode.nodeValue;
+      if (start < 0 || start >= text.length) return;
+      const safeEnd = Math.min(text.length, end);
+
+      if (activeHighlightSpan && activeHighlightRestore) {
+        const { node, textNode } = activeHighlightRestore;
+        if (node && node.parentNode) {
+          node.parentNode.replaceChild(textNode, node);
+        }
+      }
+
+      const wrapper = document.createElement('span');
+      const before = document.createTextNode(text.slice(0, start));
+      const wordSpan = document.createElement('span');
+      wordSpan.className = 'tts-highlight';
+      wordSpan.textContent = text.slice(start, safeEnd);
+      const after = document.createTextNode(text.slice(safeEnd));
+
+      wrapper.appendChild(before);
+      wrapper.appendChild(wordSpan);
+      wrapper.appendChild(after);
+
+      originalNode.parentNode.replaceChild(wrapper, originalNode);
+      activeHighlightSpan = wordSpan;
+      activeHighlightRestore = { node: wrapper, textNode: originalNode };
+    }
+
+    function buildWordList(nodes) {
+      const words = [];
+      let fullText = '';
+      nodes.forEach(node => {
+        const text = node.nodeValue;
+        const startOffset = fullText.length;
+        fullText += text + ' ';
+        const regex = /\S+/g;
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+          words.push({
+            node,
+            globalStart: startOffset + match.index,
+            localStart: match.index,
+            localEnd: match.index + match[0].length
+          });
+        }
+      });
+      return { fullText, words };
+    }
+
     function toggleTalk() {
       const btn = document.getElementById('talkBtn');
-      if (window.speechSynthesis.speaking) {
+      if (window.speechSynthesis.speaking || fallbackTimer) {
         stopTalk();
         return;
       }
+
       const activePage = document.querySelector('.page.active');
-      const text = activePage.innerText.replace(/\s+/g, ' ').trim();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.rate = 1;
+      const nodes = collectSpeakableNodes(activePage);
+      if (!nodes.length) return;
+
+      const { fullText, words } = buildWordList(nodes);
+      if (!words.length) return;
+
+      const utter = new SpeechSynthesisUtterance(fullText);
+      utter.rate = 0.95;
+
+      let boundaryFired = false;
+
+      utter.onboundary = (event) => {
+        if (event.name && event.name !== 'word') return;
+        boundaryFired = true;
+        if (fallbackTimer) {
+          clearInterval(fallbackTimer);
+          fallbackTimer = null;
+        }
+        const charIdx = event.charIndex;
+        let word = words.find(w => charIdx >= w.globalStart && charIdx < w.globalStart + (w.localEnd - w.localStart));
+        if (!word) {
+          word = words.find(w => w.globalStart >= charIdx);
+        }
+        if (word) {
+          highlightRangeInNode(word.node, word.localStart, word.localEnd);
+        }
+      };
+
+      let wordIndex = 0;
+      utter.onstart = () => {
+        setTimeout(() => {
+          if (boundaryFired || !window.speechSynthesis.speaking) return;
+          highlightRangeInNode(words[0].node, words[0].localStart, words[0].localEnd);
+          wordIndex = 1;
+          fallbackTimer = setInterval(() => {
+            if (!window.speechSynthesis.speaking || wordIndex >= words.length) {
+              clearInterval(fallbackTimer);
+              fallbackTimer = null;
+              return;
+            }
+            const w = words[wordIndex++];
+            highlightRangeInNode(w.node, w.localStart, w.localEnd);
+          }, 340);
+        }, 250);
+      };
+
       utter.onend = () => {
+        clearWordHighlight();
         btn.classList.remove('speaking');
         btn.innerHTML = '🔊 Talk';
       };
+
+      utter.onerror = () => {
+        clearWordHighlight();
+        btn.classList.remove('speaking');
+        btn.innerHTML = '🔊 Talk';
+      };
+
       btn.classList.add('speaking');
       btn.innerHTML = '⏹ Stop';
       window.speechSynthesis.speak(utter);
@@ -768,6 +923,7 @@
 
     function stopTalk() {
       window.speechSynthesis.cancel();
+      clearWordHighlight();
       const btn = document.getElementById('talkBtn');
       btn.classList.remove('speaking');
       btn.innerHTML = '🔊 Talk';
@@ -887,16 +1043,13 @@
     function findAirport(inputValue) {
       const val = inputValue.trim().toLowerCase();
       if (!val) return null;
-      // Exact short code match (e.g. "iad")
       let match = AIRPORTS.find(a => a.code.toLowerCase() === val);
       if (match) return match;
-      // Match starting with "IAD -" from datalist
       const codePrefix = val.split(' ')[0];
       if (codePrefix.length === 3) {
         match = AIRPORTS.find(a => a.code.toLowerCase() === codePrefix);
         if (match) return match;
       }
-      // Partial match by name, city, or country
       match = AIRPORTS.find(a =>
         a.name.toLowerCase().includes(val) ||
         a.city.toLowerCase().includes(val) ||
@@ -994,7 +1147,7 @@
     // --- Flight Duration Calculator ---
     function estimateFlightMinutes(a, b) {
       const toRad = d => d * Math.PI / 180;
-      const R = 6371; // km
+      const R = 6371;
       const dLat = toRad(b.lat - a.lat);
       const dLon = toRad(b.lon - a.lon);
       const x = Math.sin(dLat / 2) ** 2 +
@@ -1021,7 +1174,6 @@
       const mins = durationMin % 60;
       const durationText = `${hrs}h ${mins}m`;
 
-      // Departure set to 10:30 AM on the chosen travel date
       const depDateObj = new Date(travelDate + 'T10:30:00');
       const arrDateObj = new Date(depDateObj.getTime() + durationMin * 60000);
 
