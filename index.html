@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>British Airways - Book Your Ticket</title>
+  <!-- html2canvas for the "Take Screenshot of Ticket" button -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --ba-navy: #075aaa;
+      --ba-dark: #00205b;
+      --ba-red: #eb2226;
+      --ba-light: #f4f7fb;
+      --ba-border: #cfd9e6;
+      --ba-text: #1c2838;
+      --ba-green: #15803d;
+      --disabled: #b0bec5;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #eef3fa 0%, #dce7f5 100%);
+      color: var(--ba-text);
+      min-height: 100vh;
+    }
+
+    /* Talk button in top-right corner on EVERY page */
+    .talk-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 1000;
+      background: var(--ba-dark);
+      color: white;
+      border: 2px solid white;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .talk-btn:hover {
+      background: var(--ba-navy);
+      transform: scale(1.04);
+    }
+
+    .talk-btn.speaking {
+      background: var(--ba-red);
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 60px 20px 60px;
+    }
+
+    .page {
+      display: none;
+      background: white;
+      border-radius: 16px;
+      padding: 36px 32px;
+      box-shadow: 0 10px 30px rgba(0, 32, 91, 0.12);
+      border-top: 6px solid var(--ba-red);
+    }
+
+    .page.active {
+      display: block;
+      animation: fadeIn 0.25s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Page 1: Home */
+    #page-home {
+      text-align: center;
+      padding: 90px 30px;
+    }
+
+    .ba-title {
+      font-size: clamp(2.5rem, 6vw, 4.2rem);
+      font-weight: 900;
+      color: var(--ba-dark);
+      margin: 0 0 12px;
+      letter-spacing: 1px;
+    }
+
+    .ba-subtitle {
+      font-size: 1.35rem;
+      color: #4b5c74;
+      margin: 0 0 36px;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 14px 28px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: var(--ba-red);
+      color: white;
+      box-shadow: 0 4px 12px rgba(235, 34, 38, 0.35);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #c9181c;
+      transform: translateY(-1px);
+    }
+
+    .btn-continue {
+      background: var(--disabled);
+      color: #eef2f6;
+      cursor: not-allowed;
+      margin-top: 24px;
+      width: 100%;
+    }
+
+    .btn-continue.ready {
+      background: linear-gradient(90deg, var(--ba-navy), #0b7dda);
+      color: white;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(11, 125, 218, 0.55);
+    }
+
+    .btn-continue.ready:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: #e6eef8;
+      color: var(--ba-dark);
+      margin-top: 12px;
+    }
+
+    .btn-secondary:hover {
+      background: #d0e0f5;
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: #b91c1c;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      margin-left: auto;
+    }
+
+    h2 {
+      color: var(--ba-dark);
+      margin-top: 0;
+      font-size: 1.9rem;
+    }
+
+    .card {
+      background: var(--ba-light);
+      border: 1px solid var(--ba-border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      margin-bottom: 14px;
+      font-weight: 700;
+      color: var(--ba-dark);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: #334155;
+    }
+
+    input[type="text"],
+    input[type="date"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1.5px solid var(--ba-border);
+      font-size: 0.98rem;
+      background: white;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--ba-navy);
+      box-shadow: 0 0 0 3px rgba(7, 90, 170, 0.15);
+    }
+
+    .helper-text {
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-top: 4px;
+    }
+
+    .error-text {
+      font-size: 0.82rem;
+      color: var(--ba-red);
+      font-weight: 600;
+      margin-top: 4px;
+      display: none;
+    }
+
+    .airport-status {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-top: 5px;
+      min-height: 20px;
+    }
+
+    .airport-status.valid {
+      color: var(--ba-green);
+    }
+
+    .airport-status.invalid {
+      color: var(--ba-red);
+    }
+
+    .db-status {
+      font-size: 0.85rem;
+      color: #475569;
+      background: #e6eef8;
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    /* Seat Map SVG */
+    .seat-map-wrapper {
+      background: #faf6f0;
+      border: 2px solid var(--ba-border);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      margin-top: 12px;
+    }
+
+    .seat-map-svg {
+      width: 100%;
+      max-width: 680px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .seat-rect {
+      fill: #8c96a0;
+      stroke: #475569;
+      stroke-width: 2.5;
+      cursor: pointer;
+      transition: fill 0.15s ease, stroke 0.15s ease;
+    }
+
+    .seat-rect:hover {
+      fill: #60a5fa;
+      stroke: var(--ba-dark);
+    }
+
+    .seat-rect.selected {
+      fill: #16a34a;
+      stroke: #052e16;
+      stroke-width: 3.5;
+    }
+
+    .seat-label {
+      fill: white;
+      font-weight: 800;
+      font-size: 18px;
+      pointer-events: none;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+
+    .seat-info-bar {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--ba-light);
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-top: 14px;
+      font-weight: 600;
+    }
+
+    /* Page 5: Total Cost */
+    .price-box {
+      text-align: center;
+      padding: 40px 20px;
+      background: var(--ba-light);
+      border-radius: 14px;
+      border: 2px dashed var(--ba-navy);
+      margin: 20px 0;
+    }
+
+    .price-amount {
+      font-size: 4rem;
+      font-weight: 900;
+      color: var(--ba-dark);
+      margin: 10px 0;
+    }
+
+    /* Page 6: Boarding Passes */
+    .tickets-container {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 12px;
+      background: #f8fafc;
+      border-radius: 14px;
+    }
+
+    .ticket {
+      background: white;
+      border-radius: 14px;
+      border: 2px solid var(--ba-dark);
+      overflow: hidden;
+      box-shadow: 0 6px 18px rgba(0, 32, 91, 0.12);
+    }
+
+    .ticket-header {
+      background: var(--ba-dark);
+      color: white;
+      padding: 14px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 4px solid var(--ba-red);
+    }
+
+    .ticket-header-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .ticket-body {
+      padding: 20px 22px;
+    }
+
+    .ticket-route {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1.5px dashed #cbd5e1;
+    }
+
+    .airport-code {
+      font-size: 2.3rem;
+      font-weight: 900;
+      color: var(--ba-dark);
+    }
+
+    .route-arrow {
+      font-size: 1.4rem;
+      color: var(--ba-red);
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .route-duration {
+      font-size: 0.85rem;
+      color: #475569;
+      font-weight: 600;
+    }
+
+    .ticket-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 14px;
+    }
+
+    .ticket-field-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #64748b;
+      font-weight: 700;
+    }
+
+    .ticket-field-value {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--ba-text);
+      margin-top: 2px;
+    }
+
+    .gate-badge {
+      color: var(--ba-red);
+      font-size: 1.2rem;
+    }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 24px;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Talk button on EVERY page -->
+  <button id="talkBtn" class="talk-btn" onclick="toggleTalk()">
+    🔊 Talk
+  </button>
+
+  <div class="container">
+
+    <!-- PAGE 1: Home -->
+    <section id="page-home" class="page active">
+      <h1 class="ba-title">British Airways</h1>
+      <p class="ba-subtitle">book your ticket online with us today!</p>
+      <button class="btn btn-primary" onclick="goToPage('page-passengers')">
+        Book Ticket now
+      </button>
+    </section>
+
+    <!-- PAGE 2: Passenger Info -->
+    <section id="page-passengers" class="page">
+      <h2>Passenger Information</h2>
+
+      <div class="card">
+        <div class="card-header">Primary Passenger (You)</div>
+        <div class="grid-2">
+          <div>
+            <label for="p0-first">First Name</label>
+            <input type="text" id="p0-first" placeholder="Enter first name" oninput="validatePassengers()" />
+          </div>
+          <div>
+            <label for="p0-last">Last Name</label>
+            <input type="text" id="p0-last" placeholder="Enter last name" oninput="validatePassengers()" />
+          </div>
+          <div>
+            <label for="p0-date">Today's Date</label>
+            <input type="date" id="p0-date" oninput="validatePassengers()" />
+          </div>
+          <div>
+            <label for="p0-gender">Male or Female</label>
+            <select id="p0-gender" onchange="validatePassengers()">
+              <option value="">-- Select --</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <label for="p0-card">Credit Card Number (more than 11 characters, including letters)</label>
+            <input type="text" id="p0-card" placeholder="e.g. AB12CD34EF56" oninput="validatePassengers()" />
+            <div class="helper-text">Just for fun! Don't use a real credit card number.</div>
+            <div id="card-error" class="error-text">Must be more than 11 characters and include at least one letter.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Added Passengers Container -->
+      <div id="extra-passengers"></div>
+
+      <button type="button" class="btn btn-secondary" onclick="addPassenger()">
+        + Add Passenger
+      </button>
+
+      <button id="btn-passengers-continue" class="btn btn-continue" disabled onclick="goToPage('page-airports')">
+        Continue
+      </button>
+    </section>
+
+    <!-- PAGE 3: Airports & Travel Date -->
+    <section id="page-airports" class="page">
+      <h2>Where do you want to go?</h2>
+      <p style="color:#475569; margin-top:-8px;">
+        Search any airport in the world by name, city, country, or short code (like <strong>IAD</strong>, <strong>LHR</strong>, or <strong>JFK</strong>).
+      </p>
+      <div id="airport-db-status" class="db-status">Loading worldwide airports...</div>
+
+      <datalist id="airport-list"></datalist>
+
+      <div class="card">
+        <div class="grid-2">
+          <div>
+            <label for="dep-input">Departure Airport</label>
+            <input type="text" id="dep-input" list="airport-list" placeholder="e.g. IAD or Washington Dulles" oninput="validateAirports()" />
+            <div id="dep-status" class="airport-status"></div>
+          </div>
+          <div>
+            <label for="arr-input">Arrival Airport</label>
+            <input type="text" id="arr-input" list="airport-list" placeholder="e.g. LHR or London Heathrow" oninput="validateAirports()" />
+            <div id="arr-status" class="airport-status"></div>
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <label for="travel-date">What date do you want to go?</label>
+            <input type="date" id="travel-date" onchange="validateAirports()" oninput="validateAirports()" />
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-airports-continue" class="btn btn-continue" disabled onclick="prepareSeatPage()">
+        Continue
+      </button>
+    </section>
+
+    <!-- PAGE 4: Seat Map -->
+    <section id="page-seats" class="page">
+      <h2>Choose your seat</h2>
+      <p id="seat-instruction" style="color:#475569; margin-top:-8px;"></p>
+
+      <div class="seat-map-wrapper">
+        <!-- Map modeled from your living room layout: ONLY TV, Fireplace, Bed, and the two sofas -->
+        <svg viewBox="0 0 680 480" class="seat-map-svg" aria-label="Living Room Seat Map">
+          <!-- Room Outline -->
+          <rect x="20" y="20" width="640" height="440" rx="12" fill="#f5efe6" stroke="#cbd5e1" stroke-width="4" />
+
+          <!-- Fireplace (Back-left corner) -->
+          <g>
+            <polygon points="20,120 120,20 170,20 20,170" fill="#d6d3d1" stroke="#57534e" stroke-width="3" />
+            <polygon points="48,132 132,48 152,68 68,152" fill="#1c1917" />
+            <text x="108" y="108" font-size="14" font-weight="800" fill="#292524" transform="rotate(-45 108 108)" text-anchor="middle">FIREPLACE</text>
+          </g>
+
+          <!-- TV (Back wall) -->
+          <g>
+            <rect x="250" y="34" width="220" height="32" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="3" />
+            <text x="360" y="55" font-size="16" font-weight="800" fill="#f8fafc" text-anchor="middle">TV</text>
+          </g>
+
+          <!-- Bed (Right side) -->
+          <g>
+            <rect x="500" y="220" width="140" height="200" rx="10" fill="#bfdbfe" stroke="#3b82f6" stroke-width="3" />
+            <rect x="515" y="232" width="110" height="36" rx="6" fill="#eff6ff" stroke="#60a5fa" stroke-width="2" />
+            <text x="570" y="335" font-size="20" font-weight="800" fill="#1e3a8a" text-anchor="middle">BED</text>
+          </g>
+
+          <!-- Sofa by the window (Left wall: 3 seats -> E5 by fireplace, D4 middle, C3 closest to us) -->
+          <g>
+            <rect x="36" y="168" width="94" height="190" rx="10" fill="#475569" />
+            <!-- E5 (by fireplace) -->
+            <rect id="seat-E5" class="seat-rect" x="48" y="176" width="76" height="54" rx="6" onclick="toggleSeat('E5')" />
+            <text class="seat-label" x="86" y="203">E5</text>
+
+            <!-- D4 (middle) -->
+            <rect id="seat-D4" class="seat-rect" x="48" y="236" width="76" height="54" rx="6" onclick="toggleSeat('D4')" />
+            <text class="seat-label" x="86" y="263">D4</text>
+
+            <!-- C3 (closest to us) -->
+            <rect id="seat-C3" class="seat-rect" x="48" y="296" width="76" height="54" rx="6" onclick="toggleSeat('C3')" />
+            <text class="seat-label" x="86" y="323">C3</text>
+          </g>
+
+          <!-- Sofa closest to us (2 seats -> B2 on left, A1 on right) -->
+          <g>
+            <rect x="148" y="366" width="234" height="78" rx="10" fill="#475569" />
+            <!-- B2 (left) -->
+            <rect id="seat-B2" class="seat-rect" x="158" y="374" width="104" height="56" rx="6" onclick="toggleSeat('B2')" />
+            <text class="seat-label" x="210" y="402">B2</text>
+
+            <!-- A1 (right) -->
+            <rect id="seat-A1" class="seat-rect" x="268" y="374" width="104" height="56" rx="6" onclick="toggleSeat('A1')" />
+            <text class="seat-label" x="320" y="402">A1</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="seat-info-bar">
+        <span id="seat-count-text">Selected: 0 / 1</span>
+        <span id="seat-list-text">Seats: None</span>
+      </div>
+
+      <button id="btn-seats-continue" class="btn btn-continue" disabled onclick="goToPage('page-cost')">
+        Continue
+      </button>
+    </section>
+
+    <!-- PAGE 5: Total Cost -->
+    <section id="page-cost" class="page">
+      <h2>Total Cost</h2>
+      <div class="price-box">
+        <div style="font-size:1.1rem; color:#475569; font-weight:600;">Grand Total</div>
+        <div class="price-amount">$1,000</div>
+        <div style="font-size:0.95rem; color:#64748b;">Ready to issue your boarding pass!</div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="generateTickets()">
+        Finish
+      </button>
+    </section>
+
+    <!-- PAGE 6: Tickets Ready -->
+    <section id="page-tickets" class="page">
+      <h2 style="text-align:center;">Your ticket is ready</h2>
+
+      <div id="tickets-container" class="tickets-container"></div>
+
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="takeScreenshot()">
+          Take screenshot of the ticket
+        </button>
+        <button class="btn btn-secondary" onclick="location.reload()">
+          Book Another Flight
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // --- Built-in Major World Airports (fallback + instant load while full global list loads) ---
+    let AIRPORTS = [
+      { code: "IAD", name: "Washington Dulles International", city: "Washington, D.C.", country: "United States", lat: 38.9531, lon: -77.4565 },
+      { code: "DCA", name: "Ronald Reagan Washington National", city: "Washington, D.C.", country: "United States", lat: 38.8512, lon: -77.0402 },
+      { code: "BWI", name: "Baltimore/Washington International", city: "Baltimore", country: "United States", lat: 39.1774, lon: -76.6684 },
+      { code: "JFK", name: "John F. Kennedy International", city: "New York", country: "United States", lat: 40.6413, lon: -73.7781 },
+      { code: "LAX", name: "Los Angeles International", city: "Los Angeles", country: "United States", lat: 33.9416, lon: -118.4085 },
+      { code: "ORD", name: "O'Hare International", city: "Chicago", country: "United States", lat: 41.9742, lon: -87.9073 },
+      { code: "ATL", name: "Hartsfield-Jackson Atlanta International", city: "Atlanta", country: "United States", lat: 33.6407, lon: -84.4277 },
+      { code: "MIA", name: "Miami International", city: "Miami", country: "United States", lat: 25.7959, lon: -80.2870 },
+      { code: "SFO", name: "San Francisco International", city: "San Francisco", country: "United States", lat: 37.6213, lon: -122.3790 },
+      { code: "DFW", name: "Dallas/Fort Worth International", city: "Dallas", country: "United States", lat: 32.8998, lon: -97.0403 },
+      { code: "YYZ", name: "Toronto Pearson International", city: "Toronto", country: "Canada", lat: 43.6777, lon: -79.6248 },
+      { code: "MEX", name: "Mexico City International", city: "Mexico City", country: "Mexico", lat: 19.4361, lon: -99.0719 },
+      { code: "GRU", name: "São Paulo/Guarulhos International", city: "São Paulo", country: "Brazil", lat: -23.4356, lon: -46.4731 },
+      { code: "EZE", name: "Ministro Pistarini International", city: "Buenos Aires", country: "Argentina", lat: -34.8222, lon: -58.5358 },
+      { code: "LHR", name: "London Heathrow Airport", city: "London", country: "United Kingdom", lat: 51.4700, lon: -0.4543 },
+      { code: "LGW", name: "London Gatwick Airport", city: "London", country: "United Kingdom", lat: 51.1537, lon: -0.1821 },
+      { code: "CDG", name: "Charles de Gaulle Airport", city: "Paris", country: "France", lat: 49.0097, lon: 2.5479 },
+      { code: "AMS", name: "Amsterdam Airport Schiphol", city: "Amsterdam", country: "Netherlands", lat: 52.3105, lon: 4.7683 },
+      { code: "FRA", name: "Frankfurt Airport", city: "Frankfurt", country: "Germany", lat: 50.0379, lon: 8.5622 },
+      { code: "MAD", name: "Adolfo Suárez Madrid-Barajas", city: "Madrid", country: "Spain", lat: 40.4983, lon: -3.5676 },
+      { code: "FCO", name: "Leonardo da Vinci–Fiumicino", city: "Rome", country: "Italy", lat: 41.8003, lon: 12.2389 },
+      { code: "IST", name: "Istanbul Airport", city: "Istanbul", country: "Turkey", lat: 41.2753, lon: 28.7519 },
+      { code: "DXB", name: "Dubai International Airport", city: "Dubai", country: "UAE", lat: 25.2532, lon: 55.3657 },
+      { code: "DOH", name: "Hamad International Airport", city: "Doha", country: "Qatar", lat: 25.2609, lon: 51.6138 },
+      { code: "CAI", name: "Cairo International Airport", city: "Cairo", country: "Egypt", lat: 30.1219, lon: 31.4056 },
+      { code: "JNB", name: "O.R. Tambo International", city: "Johannesburg", country: "South Africa", lat: -26.1367, lon: 28.2411 },
+      { code: "DEL", name: "Indira Gandhi International", city: "New Delhi", country: "India", lat: 28.5562, lon: 77.1000 },
+      { code: "SIN", name: "Singapore Changi Airport", city: "Singapore", country: "Singapore", lat: 1.3644, lon: 103.9915 },
+      { code: "HKG", name: "Hong Kong International", city: "Hong Kong", country: "China", lat: 22.3080, lon: 113.9185 },
+      { code: "HND", name: "Tokyo Haneda Airport", city: "Tokyo", country: "Japan", lat: 35.5494, lon: 139.7798 },
+      { code: "ICN", name: "Incheon International Airport", city: "Seoul", country: "South Korea", lat: 37.4602, lon: 126.4407 },
+      { code: "SYD", name: "Sydney Kingsford Smith", city: "Sydney", country: "Australia", lat: -33.9399, lon: 151.1753 },
+      { code: "AKL", name: "Auckland Airport", city: "Auckland", country: "New Zealand", lat: -37.0082, lon: 174.7850 }
+    ];
+
+    // State
+    let extraPassengerCount = 0;
+    let selectedDep = null;
+    let selectedArr = null;
+    let selectedSeats = [];
+    const maxTotalSeats = 5;
+
+    // Initialize today's date
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById('p0-date').value = todayStr;
+    document.getElementById('travel-date').value = todayStr;
+
+    function populateAirportDatalist() {
+      const datalist = document.getElementById('airport-list');
+      const frag = document.createDocumentFragment();
+      AIRPORTS.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = `${a.code} - ${a.name} (${a.city}${a.country ? ', ' + a.country : ''})`;
+        frag.appendChild(opt);
+      });
+      datalist.innerHTML = '';
+      datalist.appendChild(frag);
+    }
+
+    // Load ALL airports around the world (thousands of IATA airports from OpenFlights)
+    async function loadWorldwideAirports() {
+      const statusEl = document.getElementById('airport-db-status');
+      populateAirportDatalist();
+      try {
+        const res = await fetch('https://raw.githubusercontent.com/mwgg/Airports/master/airports.json');
+        if (!res.ok) throw new Error('Network error');
+        const data = await res.json();
+        const globalList = [];
+        for (const key in data) {
+          const ap = data[key];
+          if (ap.iata && ap.iata.length === 3 && ap.lat && ap.lon) {
+            globalList.push({
+              code: ap.iata.toUpperCase(),
+              name: ap.name || ap.city || ap.iata,
+              city: ap.city || '',
+              country: ap.country || '',
+              lat: Number(ap.lat),
+              lon: Number(ap.lon)
+            });
+          }
+        }
+        if (globalList.length > 1000) {
+          // Deduplicate by IATA code
+          const seen = new Set();
+          AIRPORTS = globalList.filter(a => {
+            if (seen.has(a.code)) return false;
+            seen.add(a.code);
+            return true;
+          });
+          populateAirportDatalist();
+          statusEl.textContent = `✓ Loaded ${AIRPORTS.length.toLocaleString()} airports worldwide`;
+          validateAirports();
+        }
+      } catch (err) {
+        statusEl.textContent = `Offline mode: ${AIRPORTS.length} major global airports ready`;
+      }
+    }
+    loadWorldwideAirports();
+
+    // --- Page Navigation ---
+    function goToPage(pageId) {
+      stopTalk();
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // --- Talk Button (Read page aloud) ---
+    function toggleTalk() {
+      const btn = document.getElementById('talkBtn');
+      if (window.speechSynthesis.speaking) {
+        stopTalk();
+        return;
+      }
+      const activePage = document.querySelector('.page.active');
+      const text = activePage.innerText.replace(/\s+/g, ' ').trim();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1;
+      utter.onend = () => {
+        btn.classList.remove('speaking');
+        btn.innerHTML = '🔊 Talk';
+      };
+      btn.classList.add('speaking');
+      btn.innerHTML = '⏹ Stop';
+      window.speechSynthesis.speak(utter);
+    }
+
+    function stopTalk() {
+      window.speechSynthesis.cancel();
+      const btn = document.getElementById('talkBtn');
+      btn.classList.remove('speaking');
+      btn.innerHTML = '🔊 Talk';
+    }
+
+    // --- Page 2: Passengers ---
+    function addPassenger() {
+      const currentTotal = 1 + document.querySelectorAll('.extra-passenger-card').length;
+      if (currentTotal >= maxTotalSeats) {
+        alert('There are only 5 seats on the sofa map (A1–E5)!');
+        return;
+      }
+      extraPassengerCount++;
+      const id = extraPassengerCount;
+      const container = document.getElementById('extra-passengers');
+
+      const card = document.createElement('div');
+      card.className = 'card extra-passenger-card';
+      card.id = `extra-p-${id}`;
+      card.innerHTML = `
+        <div class="card-header">
+          <span>Additional Passenger ${id}</span>
+          <button type="button" class="btn btn-danger" onclick="removePassenger(${id})">Remove</button>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>First Name</label>
+            <input type="text" class="ep-first" placeholder="Enter first name" oninput="validatePassengers()" />
+          </div>
+          <div>
+            <label>Last Name</label>
+            <input type="text" class="ep-last" placeholder="Enter last name" oninput="validatePassengers()" />
+          </div>
+          <div>
+            <label>Today's Date</label>
+            <input type="date" class="ep-date" value="${todayStr}" oninput="validatePassengers()" />
+          </div>
+          <div>
+            <label>Male or Female</label>
+            <select class="ep-gender" onchange="validatePassengers()">
+              <option value="">-- Select --</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <label>Age Group</label>
+            <select class="ep-age" onchange="validatePassengers()">
+              <option value="">-- Select --</option>
+              <option value="Infant">Infant</option>
+              <option value="Child">Child</option>
+              <option value="Kid">Kid</option>
+              <option value="Teen">Teen</option>
+              <option value="Adult">Adult</option>
+              <option value="Senior">Senior</option>
+            </select>
+          </div>
+        </div>
+      `;
+      container.appendChild(card);
+      validatePassengers();
+    }
+
+    function removePassenger(id) {
+      const el = document.getElementById(`extra-p-${id}`);
+      if (el) el.remove();
+      validatePassengers();
+    }
+
+    function validatePassengers() {
+      const f0 = document.getElementById('p0-first').value.trim();
+      const l0 = document.getElementById('p0-last').value.trim();
+      const d0 = document.getElementById('p0-date').value.trim();
+      const g0 = document.getElementById('p0-gender').value.trim();
+      const card = document.getElementById('p0-card').value.trim();
+
+      const hasLetter = /[a-zA-Z]/.test(card);
+      const cardValid = card.length > 11 && hasLetter;
+
+      const cardErr = document.getElementById('card-error');
+      cardErr.style.display = (card.length > 0 && !cardValid) ? 'block' : 'none';
+
+      let allValid = Boolean(f0 && l0 && d0 && g0 && cardValid);
+
+      const extras = document.querySelectorAll('.extra-passenger-card');
+      extras.forEach(cardEl => {
+        const ef = cardEl.querySelector('.ep-first').value.trim();
+        const el = cardEl.querySelector('.ep-last').value.trim();
+        const ed = cardEl.querySelector('.ep-date').value.trim();
+        const eg = cardEl.querySelector('.ep-gender').value.trim();
+        const ea = cardEl.querySelector('.ep-age').value.trim();
+        if (!ef || !el || !ed || !eg || !ea) {
+          allValid = false;
+        }
+      });
+
+      const btn = document.getElementById('btn-passengers-continue');
+      btn.disabled = !allValid;
+      btn.classList.toggle('ready', allValid);
+    }
+
+    function getAllPassengers() {
+      const list = [{
+        name: `${document.getElementById('p0-first').value.trim()} ${document.getElementById('p0-last').value.trim()}`,
+        date: document.getElementById('p0-date').value
+      }];
+      document.querySelectorAll('.extra-passenger-card').forEach(cardEl => {
+        list.push({
+          name: `${cardEl.querySelector('.ep-first').value.trim()} ${cardEl.querySelector('.ep-last').value.trim()}`,
+          date: cardEl.querySelector('.ep-date').value
+        });
+      });
+      return list;
+    }
+
+    // --- Page 3: Airports & Travel Date ---
+    function findAirport(inputValue) {
+      const val = inputValue.trim().toLowerCase();
+      if (!val) return null;
+      // Exact short code match (e.g. "iad")
+      let match = AIRPORTS.find(a => a.code.toLowerCase() === val);
+      if (match) return match;
+      // Match starting with "IAD -" from datalist
+      const codePrefix = val.split(' ')[0];
+      if (codePrefix.length === 3) {
+        match = AIRPORTS.find(a => a.code.toLowerCase() === codePrefix);
+        if (match) return match;
+      }
+      // Partial match by name, city, or country
+      match = AIRPORTS.find(a =>
+        a.name.toLowerCase().includes(val) ||
+        a.city.toLowerCase().includes(val) ||
+        (a.country && a.country.toLowerCase().includes(val))
+      );
+      return match || null;
+    }
+
+    function validateAirports() {
+      const depVal = document.getElementById('dep-input').value;
+      const arrVal = document.getElementById('arr-input').value;
+      const travelDate = document.getElementById('travel-date').value;
+
+      selectedDep = findAirport(depVal);
+      selectedArr = findAirport(arrVal);
+
+      const depStatus = document.getElementById('dep-status');
+      const arrStatus = document.getElementById('arr-status');
+
+      if (!depVal.trim()) {
+        depStatus.textContent = '';
+        depStatus.className = 'airport-status';
+      } else if (selectedDep) {
+        depStatus.textContent = `✓ ${selectedDep.code} — ${selectedDep.name} (${selectedDep.city}${selectedDep.country ? ', ' + selectedDep.country : ''})`;
+        depStatus.className = 'airport-status valid';
+      } else {
+        depStatus.textContent = 'Airport not found. Try a code like IAD, JFK, or LHR.';
+        depStatus.className = 'airport-status invalid';
+      }
+
+      if (!arrVal.trim()) {
+        arrStatus.textContent = '';
+        arrStatus.className = 'airport-status';
+      } else if (selectedArr) {
+        arrStatus.textContent = `✓ ${selectedArr.code} — ${selectedArr.name} (${selectedArr.city}${selectedArr.country ? ', ' + selectedArr.country : ''})`;
+        arrStatus.className = 'airport-status valid';
+      } else {
+        arrStatus.textContent = 'Airport not found. Try a code like LHR, DXB, or HND.';
+        arrStatus.className = 'airport-status invalid';
+      }
+
+      const ready = Boolean(selectedDep && selectedArr && selectedDep.code !== selectedArr.code && travelDate);
+      if (selectedDep && selectedArr && selectedDep.code === selectedArr.code) {
+        arrStatus.textContent = 'Please choose a different arrival airport.';
+        arrStatus.className = 'airport-status invalid';
+      }
+
+      const btn = document.getElementById('btn-airports-continue');
+      btn.disabled = !ready;
+      btn.classList.toggle('ready', ready);
+    }
+
+    // --- Page 4: Seat Map ---
+    function prepareSeatPage() {
+      const count = getAllPassengers().length;
+      selectedSeats = [];
+      document.querySelectorAll('.seat-rect').forEach(r => r.classList.remove('selected'));
+      document.getElementById('seat-instruction').textContent =
+        `You have ${count} passenger${count > 1 ? 's' : ''}. Please click ${count} seat${count > 1 ? 's' : ''} on the sofa map.`;
+      updateSeatUI();
+      goToPage('page-seats');
+    }
+
+    function toggleSeat(seatId) {
+      const needed = getAllPassengers().length;
+      const idx = selectedSeats.indexOf(seatId);
+      const rect = document.getElementById(`seat-${seatId}`);
+
+      if (idx > -1) {
+        selectedSeats.splice(idx, 1);
+        rect.classList.remove('selected');
+      } else {
+        if (selectedSeats.length >= needed) {
+          const oldest = selectedSeats.shift();
+          document.getElementById(`seat-${oldest}`).classList.remove('selected');
+        }
+        selectedSeats.push(seatId);
+        rect.classList.add('selected');
+      }
+      updateSeatUI();
+    }
+
+    function updateSeatUI() {
+      const needed = getAllPassengers().length;
+      document.getElementById('seat-count-text').textContent = `Selected: ${selectedSeats.length} / ${needed}`;
+      document.getElementById('seat-list-text').textContent =
+        `Seats: ${selectedSeats.length ? selectedSeats.join(', ') : 'None'}`;
+
+      const ready = selectedSeats.length === needed;
+      const btn = document.getElementById('btn-seats-continue');
+      btn.disabled = !ready;
+      btn.classList.toggle('ready', ready);
+    }
+
+    // --- Flight Duration Calculator ---
+    function estimateFlightMinutes(a, b) {
+      const toRad = d => d * Math.PI / 180;
+      const R = 6371; // km
+      const dLat = toRad(b.lat - a.lat);
+      const dLon = toRad(b.lon - a.lon);
+      const x = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) *
+                Math.sin(dLon / 2) ** 2;
+      const km = 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+      return Math.max(55, Math.round((km / 820) * 60 + 35));
+    }
+
+    function formatTime(dateObj) {
+      return dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatDate(dateObj) {
+      return dateObj.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    // --- Page 6: Generate Tickets ---
+    function generateTickets() {
+      const passengers = getAllPassengers();
+      const travelDate = document.getElementById('travel-date').value || todayStr;
+      const durationMin = estimateFlightMinutes(selectedDep, selectedArr);
+      const hrs = Math.floor(durationMin / 60);
+      const mins = durationMin % 60;
+      const durationText = `${hrs}h ${mins}m`;
+
+      // Departure set to 10:30 AM on the chosen travel date
+      const depDateObj = new Date(travelDate + 'T10:30:00');
+      const arrDateObj = new Date(depDateObj.getTime() + durationMin * 60000);
+
+      const container = document.getElementById('tickets-container');
+      container.innerHTML = '';
+
+      passengers.forEach((p, idx) => {
+        const seat = selectedSeats[idx] || 'A1';
+        const ticket = document.createElement('div');
+        ticket.className = 'ticket';
+        ticket.innerHTML = `
+          <div class="ticket-header">
+            <span class="ticket-header-title">British Airways Boarding Pass</span>
+            <span>Passenger ${idx + 1} of ${passengers.length}</span>
+          </div>
+          <div class="ticket-body">
+            <div class="ticket-route">
+              <div>
+                <div class="ticket-field-label">From</div>
+                <div class="airport-code">${selectedDep.code}</div>
+              </div>
+              <div class="route-arrow">
+                ✈︎ ───────▶
+                <div class="route-duration">${durationText}</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="ticket-field-label">To</div>
+                <div class="airport-code">${selectedArr.code}</div>
+              </div>
+            </div>
+            <div class="ticket-grid">
+              <div>
+                <div class="ticket-field-label">Passenger</div>
+                <div class="ticket-field-value">${p.name}</div>
+              </div>
+              <div>
+                <div class="ticket-field-label">Seat</div>
+                <div class="ticket-field-value">${seat}</div>
+              </div>
+              <div>
+                <div class="ticket-field-label">Gate</div>
+                <div class="ticket-field-value gate-badge">B32</div>
+              </div>
+              <div>
+                <div class="ticket-field-label">Takeoff Date</div>
+                <div class="ticket-field-value">${formatDate(depDateObj)}</div>
+              </div>
+              <div>
+                <div class="ticket-field-label">Departure Time</div>
+                <div class="ticket-field-value">${formatTime(depDateObj)}</div>
+              </div>
+              <div>
+                <div class="ticket-field-label">Landing Date</div>
+                <div class="ticket-field-value">${formatDate(arrDateObj)}</div>
+              </div>
+              <div>
+                <div class="ticket-field-label">Arrival Time</div>
+                <div class="ticket-field-value">${formatTime(arrDateObj)}</div>
+              </div>
+              <div>
+                <div class="ticket-field-label">Duration</div>
+                <div class="ticket-field-value">${durationText}</div>
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(ticket);
+      });
+
+      goToPage('page-tickets');
+    }
+
+    // --- Screenshot Ticket ---
+    function takeScreenshot() {
+      const target = document.getElementById('tickets-container');
+      if (typeof html2canvas === 'undefined') {
+        alert('Screenshot tool could not load (check your internet connection). You can still take a screenshot with your device!');
+        return;
+      }
+      html2canvas(target, { scale: 2, backgroundColor: '#f8fafc' }).then(canvas => {
+        const link = document.createElement('a');
+        link.download = 'british-airways-ticket.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      });
+    }
+  </script>
+</body>
+</html>
